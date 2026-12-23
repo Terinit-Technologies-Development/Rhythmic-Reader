@@ -479,6 +479,9 @@ private open class DelegatingRecoveryDao(
     override suspend fun insertSessionIfAbsent(session: RecoverySessionEntity): Long =
         delegate.insertSessionIfAbsent(session)
 
+    override suspend fun getAllSessions(): List<RecoverySessionEntity> =
+        delegate.getAllSessions()
+
     override suspend fun getSession(sessionId: String): RecoverySessionEntity? =
         delegate.getSession(sessionId)
 

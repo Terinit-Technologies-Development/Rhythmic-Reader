@@ -55,7 +55,7 @@
     <string name="reset_action">Reset</string>
     <string name="section_about">About</string>
     <string name="app_version_title">Rhythmic Reader</string>
-    <string name="app_version_val">Version 1.0.0 (Standalone V1)</string>
+    <string name="app_version_val">Version 1.3.2</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="privacy_policy_desc">100% offline. We never track, transmit, or collect your reading data.</string>
     <string name="terms_of_service">Terms of Service</string>

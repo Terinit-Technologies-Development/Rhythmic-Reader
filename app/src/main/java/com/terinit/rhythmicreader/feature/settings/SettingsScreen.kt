@@ -2,6 +2,8 @@ package com.terinit.rhythmicreader.feature.settings
 
 import android.content.ComponentName
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import com.terinit.rhythmicreader.app.Screen
 import androidx.compose.foundation.border
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Storage
@@ -48,7 +51,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.terinit.rhythmicreader.BuildConfig
+import com.terinit.rhythmicreader.app.RhythmicReaderApplication
+import com.terinit.rhythmicreader.data.export.ResearchExporter
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +91,49 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val exportToUri: (android.net.Uri, String) -> Unit = { uri, format ->
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = context.applicationContext as RhythmicReaderApplication
+                    val db = app.container.database
+                    val dailyRows = db.dailyReadingEvidenceDao().getAllDays().map { day ->
+                        ResearchExporter.toDailyRow(day, db.dailyReadingEvidenceDao().qualifiedPageCount(day.dateKey))
+                    }
+                    val recoveryRows = db.recoveryDao().getAllSessions().map { session ->
+                        ResearchExporter.toRecoveryRow(session, db.recoveryDao().qualifiedPageCount(session.sessionId))
+                    }
+                    val content = if (format == "csv") {
+                        ResearchExporter.toCsv(dailyRows)
+                    } else {
+                        ResearchExporter.toJson(
+                            appVersion = BuildConfig.VERSION_NAME,
+                            exportedAtEpochMs = System.currentTimeMillis(),
+                            dailyEvidence = dailyRows,
+                            recoverySessions = recoveryRows,
+                        )
+                    }
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(content.toByteArray(Charsets.UTF_8))
+                    } ?: error("Cannot open destination")
+                    dailyRows.size
+                }
+            }
+            val msg = result.fold(
+                onSuccess = { count -> "Exported $count day(s) of reading evidence (${format.uppercase()})." },
+                onFailure = { "Export failed. Please choose another location." }
+            )
+            snackbarHostState.showSnackbar(msg)
+        }
+    }
+    val jsonExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> uri?.let { exportToUri(it, "json") } }
+    val csvExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri -> uri?.let { exportToUri(it, "csv") } }
     var showResetHistoryDialog by remember { mutableStateOf(false) }
     var showClearLibraryDialog by remember { mutableStateOf(false) }
     var showIntegrationDialog by remember { mutableStateOf(false) }
@@ -178,6 +230,20 @@ fun SettingsScreen(
                     colors = CardDefaults.cardColors(containerColor = WarmSurface)
                 ) {
                     Column {
+                        SettingsItemRow(
+                            icon = Icons.Default.Download,
+                            title = "Export reading data (JSON)",
+                            subtitle = "Daily totals & recovery sessions only (no book titles/paths)",
+                            onClick = { jsonExportLauncher.launch("rhythmic-reader-export.json") }
+                        )
+                        HorizontalDivider(color = WarmOutlineVariant, modifier = Modifier.padding(horizontal = 16.dp))
+                        SettingsItemRow(
+                            icon = Icons.Default.Download,
+                            title = "Export reading data (CSV)",
+                            subtitle = "Daily verified reading seconds & qualified pages",
+                            onClick = { csvExportLauncher.launch("rhythmic-reader-export.csv") }
+                        )
+                        HorizontalDivider(color = WarmOutlineVariant, modifier = Modifier.padding(horizontal = 16.dp))
                         SettingsItemRow(
                             icon = Icons.Default.DeleteOutline,
                             title = stringResource(R.string.clear_history),

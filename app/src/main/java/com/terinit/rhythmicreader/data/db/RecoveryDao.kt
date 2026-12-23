@@ -19,6 +19,9 @@ interface RecoveryDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSessionIfAbsent(session: RecoverySessionEntity): Long
 
+    @Query("SELECT * FROM recovery_sessions ORDER BY createdAtEpochMs DESC")
+    suspend fun getAllSessions(): List<RecoverySessionEntity>
+
     @Query("SELECT * FROM recovery_sessions WHERE sessionId = :sessionId LIMIT 1")
     suspend fun getSession(sessionId: String): RecoverySessionEntity?
 
