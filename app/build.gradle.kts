@@ -12,10 +12,27 @@ android {
         applicationId = "com.terinit.rhythmicreader"
         minSdk = 28
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    val sharedDebugKeystore = providers.gradleProperty("rhythmicSharedDebugKeystore").orNull
+    if (sharedDebugKeystore != null) {
+        val keystoreFile = file(sharedDebugKeystore)
+        require(keystoreFile.exists()) {
+            "rhythmicSharedDebugKeystore does not exist: ${keystoreFile.absolutePath}"
+        }
+        signingConfigs.create("sharedQaDebug") {
+            storeFile = keystoreFile
+            storePassword = providers.gradleProperty("rhythmicSharedDebugStorePassword")
+                .orElse("android").get()
+            keyAlias = providers.gradleProperty("rhythmicSharedDebugKeyAlias")
+                .orElse("androiddebugkey").get()
+            keyPassword = providers.gradleProperty("rhythmicSharedDebugKeyPassword")
+                .orElse("android").get()
+        }
     }
 
     signingConfigs {
@@ -35,11 +52,22 @@ android {
         buildConfig = true
     }
 
+    ksp {
+        arg("room.schemaLocation", "$projectDir/schemas")
+    }
+
     buildTypes {
+        getByName("debug") {
+            if (sharedDebugKeystore != null) {
+                signingConfig = signingConfigs.getByName("sharedQaDebug")
+            }
+        }
         getByName("release") {
-            // Use the local, ignored shared internal signer when available so
-            // the deployable APK remains update-compatible with Routine.
-            if (file("debug.keystore").exists()) {
+            // Use the explicit shared ecosystem keystore when provided; else
+            // fall back to local ignored debug.keystore when present.
+            if (sharedDebugKeystore != null) {
+                signingConfig = signingConfigs.getByName("sharedQaDebug")
+            } else if (file("debug.keystore").exists()) {
                 signingConfig = signingConfigs.getByName("debug")
             }
         }

@@ -14,6 +14,9 @@ interface DailyReadingEvidenceDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertDayIfMissing(evidence: DailyReadingEvidenceEntity): Long
 
+    @Query("SELECT * FROM daily_reading_evidence ORDER BY dateKey DESC")
+    suspend fun getAllDays(): List<DailyReadingEvidenceEntity>
+
     @Query("SELECT * FROM daily_reading_evidence WHERE dateKey = :dateKey LIMIT 1")
     suspend fun getDay(dateKey: String): DailyReadingEvidenceEntity?
 

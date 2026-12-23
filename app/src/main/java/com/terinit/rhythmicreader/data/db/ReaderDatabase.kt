@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DailyQualifiedPageEntity::class
     ],
     version = 4,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class ReaderDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
